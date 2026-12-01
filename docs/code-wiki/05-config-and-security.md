@@ -30,11 +30,14 @@
 | `subtitle` | map | 见下 | 多站点字幕编排 |
 | `subhd` | map | `enabled=true` | SubHD |
 | `opensubtitles` | map | `enabled=false` | OpenSubtitles |
-| `shooter` | map | `enabled=false` | assrt.net |
+| `assrt` | map | `enabled=false` | assrt.net（兼容旧键名 `shooter`） |
+| `subdl` | map | `enabled=false` | SubDL |
 | `tmdb` | map | `enabled=false` | TMDB |
+| `tvmaze` | map | `enabled=true`（插件）/ `false`（容器） | TVmaze 回落 |
 | `jackett` | map | `enabled=false` | Jackett |
 | `seedhub` | map | `enabled=true` | SeedHub |
 | `dysbk` | map | `enabled=true` | 网盘资源分享社 |
+| `alist` | map | `enabled=false` | Alist 搜索与 rclone 拉取 |
 | `media_search` | map | `dysbk=10s, seedhub=20s` | 聚合搜索单路预算 |
 | `organizer` | map | 见下 | 整理 |
 | `cleanup` | map | 见下 | 清理 |
@@ -331,7 +334,7 @@ fnOS 的网盘挂载点位于本地卷目录之下（`/vol1/1000-1-<hash>`）。
 
 ### 9.3 审计读取
 
-`GET /api/logs?kind=audit` 可读审计日志；`rollback.read_audit_records()` 在代码里读同一文件。
+`GET /api/logs?file=audit` 可读审计日志；`rollback.read_audit_records()` 在代码里读同一文件。
 
 ## 10. 威胁模型与已知边界
 

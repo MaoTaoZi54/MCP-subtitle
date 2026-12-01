@@ -62,7 +62,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | 入口 | `main.py: setup(ctx)` | `nas_app/__main__.py: main()` | `nas_mcp/__main__.py` |
 | 配置来源 | 插件目录 `config.yaml` + 表单注入 | `<data>/config.yaml`，Web UI 可改 | `--config` 指定 |
-| 工具注册数 | 29 | 28（MCP 端点 +2 任务工具 = 30） | 23 |
+| 工具注册数 | 37 | 31（MCP 端点 +2 任务工具 = 33） | 31 |
 | 长任务 | 无任务系统，同步执行 | `JobManager` 线程池 + HTTP 轮询 | 无，靠客户端超时 |
 | 写配置 | `nas_save_config` 行级写回 | `PUT /api/config` | 不暴露 |
 | 传输入口 | 进程内函数调用 | HTTP :8669 + MCP :8670 | stdio |
@@ -73,8 +73,8 @@ flowchart LR
 
 - **文件与磁盘**：`fs` 负责目录遍历/搜索，`disk` 负责按设备去重的空间统计，`fs_utils` 提供统一的记录结构、跳过匹配、权限错误收集。
 - **媒体分析**：`media` 做 ffprobe 探测与扫描，`release` 解析发布名，`resolver` 走 TMDB 识别，`region` 判国产，`library` / `integrity` / `missing` 做批量体检。
-- **字幕**：`subhd` / `opensubtitles` / `shooter` 是站点适配器，`subtitle` 做多站点编排，`mux` 做混流。
-- **资源搜索**：`jackett`（PT 索引）、`seedhub`（磁力+网盘）、`dysbk`（网盘论坛）、`federated`（三路聚合）、`pan_probe`（网盘链接可用性探测）。
+- **字幕**：`subhd` / `opensubtitles` / `assrt` / `subdl` 是站点适配器，`subtitle` 做多站点编排，`mux` 做混流。
+- **资源与网盘**：`jackett`（PT 索引）、`seedhub`（磁力+网盘）、`dysbk`（网盘论坛）、`federated`（三路聚合）、`pan_probe`（网盘链接可用性探测）、`alist_client` / `quark_pull`（Alist 网盘搜索与 rclone 拉取）。
 - **整理运维**：`organizer`（计划/执行/审计）、`cleanup`（垃圾清理）、`rollback`（按 `operation_id` 回滚）。
 - **基础设施**：`security`（白名单）、`config`（schema + 校验）、`logging_setup`。
 
@@ -91,32 +91,32 @@ flowchart LR
 fn/
 ├── README.md                        # 三形态总览
 ├── nas-octop-plugin/                # 形态 A：Octop 进程内插件
-│   ├── plugin.yaml                  # id: nas-media, version 0.19.0
-│   ├── main.py                      # 装配层（~1700 行）：配置、表单、29 工具、写回
+│   ├── plugin.yaml                  # id: nas-media, version 0.20.0
+│   ├── main.py                      # 装配层：配置、表单、37 工具、写回
 │   ├── config.example.yaml          # 完整配置模板
 │   ├── requirements.txt             # PyYAML>=6.0, curl_cffi>=0.10
-│   ├── nas_mcp/                     # 能力内核（27 个模块）
+│   ├── nas_mcp/                     # 能力内核（35 个模块）
 │   ├── tests/                       # 插件专项 + 阶段验收 + stubs
 │   └── dist/                        # 打包产物
 ├── nas-app/                         # 形态 B：独立应用
 │   ├── nas_app/
 │   │   ├── __main__.py              # 启动：settings → logging → config → registry → jobs → HTTP/MCP
 │   │   ├── settings.py              # 环境变量/参数解析，首次生成 config.yaml
-│   │   ├── toolkit.py               # ToolRegistry：28 工具注册、参数准备、错误映射
+│   │   ├── toolkit.py               # ToolRegistry：31 工具注册、参数准备、错误映射
 │   │   ├── jobs.py                  # JobManager：线程池 + 任务持久化
 │   │   ├── server.py                # 标准库 HTTP 服务 + REST API + 鉴权
-│   │   ├── mcp_endpoint.py          # FastMCP Streamable HTTP（:8670）
+│   │   ├── mcp_endpoint.py          # MCPServer Streamable HTTP（:8670）
 │   │   └── web/                     # 前端 Web UI
-│   ├── nas_mcp/                     # 能力内核（与插件完全同源，27 个模块）
+│   ├── nas_mcp/                     # 能力内核（与插件完全同源，35 个模块）
 │   ├── packaging/fnos/              # 飞牛 .fpk 打包脚本、manifest、向导、生命周期脚本
 │   ├── scripts/                     # 部署与运维辅助脚本
 │   ├── tests/                       # settings/toolkit/jobs/server/mcp/fpk
 │   ├── Dockerfile
 │   └── docker-compose.yml
 └── nas-mcp/                         # 形态 C：stdio MCP
-    ├── src/nas_mcp/                 # 核心模块（与插件完全同步，27 个模块；server.py 注册 23 工具）
+    ├── src/nas_mcp/                 # 核心模块（与插件完全同步，35 个模块；server.py 注册 31 工具）
     ├── tests/                       # smoke/core sync/multisite/mux + stubs
-    ├── pyproject.toml               # version 0.19.0, mcp>=2.3.0
+    ├── pyproject.toml               # version 0.20.0, mcp>=2.3.0
     └── config.example.yaml
 ```
 
@@ -210,13 +210,13 @@ sequenceDiagram
 
 | 位置 | 模块完整度 | 版本 | 说明 |
 | --- | --- | --- | --- |
-| `nas-octop-plugin/nas_mcp/` | 完整（27 模块） | 0.19.0 | 事实上的**主版本** |
-| `nas-app/nas_mcp/` | 完整（27 模块） | 0.19.0 | 与插件同源，使用 `scripts/sync_core.py` 严格同步 |
-| `nas-mcp/src/nas_mcp/` | 完整（27 模块） | 0.19.0 | 与插件同源同步，`server.py` 装配层注册 23 个核心工具 |
+| `nas-octop-plugin/nas_mcp/` | 完整（35 模块） | 0.20.0 | 事实上的**主版本** |
+| `nas-app/nas_mcp/` | 完整（35 模块） | 0.20.0 | 与插件同源，使用 `scripts/sync_core.py` 严格同步 |
+| `nas-mcp/src/nas_mcp/` | 完整（35 模块） | 0.20.0 | 与插件同源同步，`server.py` 装配层注册 31 个业务工具 |
 
 因此：
 
-- 三端核心模块已完全同源同步（27 个模块，v0.19.0）。
+- 三端核心模块已完全同源同步（35 个模块，v0.20.0）。
 - 修改内核时，运行 `python scripts/sync_core.py` 即可一键自动同步至 `nas-app` 与 `nas-mcp`。
 
 ## 8. 进程与并发模型

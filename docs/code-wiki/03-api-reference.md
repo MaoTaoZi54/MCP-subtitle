@@ -49,7 +49,8 @@
 | `ResolverError` | `resolver.py` | TMDB 未配置/请求失败 | 通常降级为未识别 |
 | `SubhdError` | `subhd.py` | SubHD 请求/解析失败 | `subhd_error` |
 | `OpensubtitlesError` | `opensubtitles.py` | OpenSubtitles 失败 | 计入 `site_errors` |
-| `ShooterError` | `shooter.py` | assrt 失败 | 计入 `site_errors` |
+| `AssrtError` | `assrt.py` | assrt 失败 | 计入 `site_errors` |
+| `SubdlError` | `subdl.py` | SubDL 失败 | 计入 `site_errors` |
 | `SubtitleError` | `subtitle.py` | 所有站点均失败 | `all_sites_failed` |
 | `JackettError` | `jackett.py` | Jackett 不可用/超时/认证/解析/熔断 | `jackett_unavailable` 等细分码 |
 
@@ -514,13 +515,13 @@ class Job:
 | GET/POST | `/api/tools/<name>` | 调用工具；`?async=1` 强制异步 |
 | GET/POST | `/api/jobs` | 任务列表 / 提交 |
 | GET | `/api/jobs/<id>?wait=30` | 查询任务，可阻塞等待 |
-| GET | `/api/logs?kind=app\|audit` | 应用日志 / 审计日志 |
+| GET | `/api/logs?file=app\|audit` | 应用日志 / 审计日志 |
 
 ### 6.2 nas-app MCP 端点
 
 - 地址：`http://<host>:8670/mcp`（Streamable HTTP）
 - 鉴权：`Authorization: Bearer <NAS_APP_TOKEN>`；**无 token 时 MCP 不启动**（`AppSettings.mcp_ready`）。
-- 工具：28 个业务工具 + `nas_job_status` + `nas_job_list`。
+- 工具：31 个业务工具 + `nas_job_status` + `nas_job_list`。
 - 长任务：`long_running` 工具最多等待 240 秒；超时返回 `{status: "queued"|"running", job_id, ...}`。
 - 不暴露配置写入工具（配置只在 Web UI 维护）。
 
@@ -530,7 +531,7 @@ class Job:
 ctx.tool(name, fn, description=fn.__doc__ or name)
 ```
 
-`nas_save_config` 单独注册（带表单 schema），其余 28 个在循环中注册。
+`nas_save_config`、`nas_job_list`、`nas_job_status`、`nas_job_cancel`、`nas_doctor`、`nas_get_logs` 与 31 个核心业务工具共同构成 37 个插件工具。
 
 ## 7. 审计记录格式（JSONL）
 

@@ -36,7 +36,7 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `subhd_stub.py` / `opensubtitles_stub.py` / `shooter_stub.py` | 本地 HTTP 桩，避免测试打真实站点 |
+| `subhd_stub.py` / `opensubtitles_stub.py` | 本地 HTTP 桩，避免测试打真实站点 |
 | `harness_check.py` | 模拟 Octop harness 加载插件 |
 | `local_load_check.py` | 本地直接 import 检查 |
 | `reload_check.py` | 验证热重载行为 |
@@ -62,7 +62,7 @@
 | `live_api_test.py` | 对运行中的 nas-app 做 HTTP 冒烟 |
 | `make_icons.py` | 生成 FPK/UI 图标 |
 | `build-image.sh` | 构建 Docker 镜像 |
-| `sync-core.sh` | 从插件同步 `nas_mcp` 内核 |
+| `../scripts/sync_core.py` | 从插件同步 35 个 `nas_mcp` 内核模块（父仓根目录） |
 
 ### 1.3 nas-mcp（`nas-mcp/tests/`）
 
@@ -72,7 +72,7 @@
 | `test_core_sync.py` | 内核文件与插件版一致性检查（版本/关键符号） |
 | `test_multisite.py` | 多站点字幕 |
 | `test_mux_subtitles.py` | 混流 |
-| `subhd_stub.py` / `opensubtitles_stub.py` / `shooter_stub.py` / `jackett_stub.py` | 站点桩 |
+| `subhd_stub.py` / `opensubtitles_stub.py` / `jackett_stub.py` | 站点桩 |
 | `real_subhd_check.py` | 可选：真实站点联通性检查（需网络） |
 | `mux_real_sim.py` | 可选：真实 ffmpeg 混流模拟 |
 
@@ -202,23 +202,18 @@ python nas-app/scripts/probe_mcp.py
 `nas-octop-plugin/nas_mcp/` 是主版本，`nas-app/nas_mcp/` 与 `nas-mcp/src/nas_mcp/` 是副本。
 
 ```bash
-# 从插件同步到 nas-app（脚本已存在）
-cd nas-app
-./scripts/sync-core.sh
+# 从插件同步三副本内核（在父仓根目录执行）
+python scripts/sync_core.py
+python scripts/build_core_manifest.py
 ```
-
-手工同步时的检查项：
-
-1. `__init__.py` 的 `__version__` 一致；
-2. 文件集合一致（`diff <(ls plugin/nas_mcp) <(ls app/nas_mcp)`）；
-3. `config.py` 的 dataclass 字段一致（否则会出现"配置能存不能读"）；
-4. 新增模块是否被 `server.py` 引用（nas-mcp 当前注册 23 个工具，未装配的能力在 stdio 侧不可见）。
 
 同步后必跑：
 
 ```bash
-python -m pytest nas-app/tests -q
-python -m pytest nas-octop-plugin/tests -q
+python scripts/check_versions.py
+python -m pytest nas-app/tests -o pythonpath=nas-app -q
+python -m pytest nas-octop-plugin/tests -o pythonpath=nas-octop-plugin -q
+python -m pytest nas-mcp/tests -o pythonpath=nas-mcp/src -q
 ```
 
 `nas-mcp/tests/test_core_sync.py` 可以辅助发现版本/符号漂移，但它只做有限检查，不能替代 `diff`。
@@ -260,7 +255,7 @@ python -m pytest nas-octop-plugin/tests -q
 
 | 限制 | 影响 | 方向 |
 | --- | --- | --- |
-| nas-mcp 提供 23 个工具（插件 29 个） | stdio 客户端拿不到整理/清理/混流/回滚等装配入口 | 按需补齐注册 |
+| nas-mcp 与 nas-app 提供全量 31 个业务工具（插件额外提供 6 个管理工具，共 37 个） | stdio 客户端只少插件专属的 `nas_save_config`/任务/诊断工具 | 符合定位 |
 | 无多用户权限 | 有 token 即全权限 | 如需多人使用，应加角色层 |
 | 删除不可回滚 | `media_cleanup` 误删无法恢复 | 可考虑先移入回收目录 |
 | 混流不可回滚 | 覆盖后只能重新压制 | 可考虑保留原文件备份 |

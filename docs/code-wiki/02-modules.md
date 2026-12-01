@@ -8,13 +8,13 @@
 
 | 文件 | 职责 | 关键符号 |
 | --- | --- | --- |
-| [nas-octop-plugin/main.py](../../nas-octop-plugin/main.py) | Octop 插件装配：sys.path 注入、配置加载与热更新、表单字段定义、29 个工具闭包、`nas_save_config` 行级 YAML 写回 | `_get_cfg`、`_safe`、`_json`、`_injected_config`、`_patch_config_text`、`setup` |
+| [nas-octop-plugin/main.py](../../nas-octop-plugin/main.py) | Octop 插件装配：sys.path 注入、配置加载与热更新、表单字段定义、37 个工具闭包、`nas_save_config` 行级 YAML 写回 | `_get_cfg`、`_safe`、`_json`、`_injected_config`、`_patch_config_text`、`setup` |
 | [nas-app/nas_app/settings.py](../../nas-app/nas_app/settings.py) | 环境变量/命令行解析，首次启动生成 `config.yaml`（`chmod 600`） | `AppSettings`、`build_settings`、`ensure_config` |
-| [nas-app/nas_app/toolkit.py](../../nas-app/nas_app/toolkit.py) | 工具注册表：从函数签名+docstring 生成参数 schema，做类型转换、门控、错误信封 | `ToolSpec`、`ToolRegistry`、`_prepare_args`、`_normalize_error_envelope` |
+| [nas-app/nas_app/toolkit.py](../../nas-app/nas_app/toolkit.py) | 工具注册表：从函数签名+docstring 生成参数 schema，做类型转换、门控、错误信封（31 个业务工具） | `ToolSpec`、`ToolRegistry`、`_prepare_args`、`_normalize_error_envelope` |
 | [nas-app/nas_app/jobs.py](../../nas-app/nas_app/jobs.py) | 长任务线程池与持久化 | `Job`、`JobManager` |
 | [nas-app/nas_app/server.py](../../nas-app/nas_app/server.py) | 标准库 HTTP 服务、REST API、Cookie/Bearer 鉴权、CSRF | `NasHTTPServer`、`NasAppHandler`、`serve` |
-| [nas-app/nas_app/mcp_endpoint.py](../../nas-app/nas_app/mcp_endpoint.py) | FastMCP Streamable HTTP 端点，长任务 240s 后转队列 | `McpEndpoint`、`LONG_RUNNING_WAIT_SECONDS` |
-| [nas-mcp/src/nas_mcp/server.py](../../nas-mcp/src/nas_mcp/server.py) | stdio MCP 装配，注册 23 个工具 | `create_server`、`_safe_tool` |
+| [nas-app/nas_app/mcp_endpoint.py](../../nas-app/nas_app/mcp_endpoint.py) | `MCPServer` Streamable HTTP 端点，长任务 240s 后转队列 | `McpEndpoint`、`LONG_RUNNING_WAIT_SECONDS` |
+| [nas-mcp/src/nas_mcp/server.py](../../nas-mcp/src/nas_mcp/server.py) | stdio MCP 装配，注册 31 个工具 | `create_server`、`_safe_tool` |
 | [nas-mcp/src/nas_mcp/__main__.py](../../nas-mcp/src/nas_mcp/__main__.py) | stdio 入口：解析 `--config`、初始化日志、运行 server | `main` |
 
 ### 1.2 能力层
@@ -35,7 +35,10 @@
 | [missing.py](../../nas-octop-plugin/nas_mcp/missing.py) | 以 TMDB 集数为基线检测缺集 | `media_missing_episodes`、`_scan_local_episodes` |
 | [subhd.py](../../nas-octop-plugin/nas_mcp/subhd.py) | SubHD 站点适配 + 候选评分 + 归档处理 + 编码转换 | `SubhdClient`、`SubtitleCandidate`、`VideoQuery`、`parse_video_filename`、`score_candidate`、`search_subtitles`、`download_subtitle`、`convert_to_utf8` |
 | [opensubtitles.py](../../nas-octop-plugin/nas_mcp/opensubtitles.py) | OpenSubtitles REST API 适配 | `search`、`fetch`、`OpensubtitlesError` |
-| [shooter.py](../../nas-octop-plugin/nas_mcp/shooter.py) | assrt.net（射手网）API 适配 | `search`、`fetch`、`ShooterError` |
+| [assrt.py](../../nas-octop-plugin/nas_mcp/assrt.py) | assrt.net（伪射手）API 适配 | `search`、`fetch`、`AssrtError` |
+| [subdl.py](../../nas-octop-plugin/nas_mcp/subdl.py) | SubDL API 适配 | `search`、`fetch`、`SubdlError` |
+| [alist_client.py](../../nas-octop-plugin/nas_mcp/alist_client.py) | Alist 网盘目录浏览与搜索客户端 | `AlistClient`、`AlistError` |
+| [quark_pull.py](../../nas-octop-plugin/nas_mcp/quark_pull.py) | Alist → rclone 后台拉取与进度查询 | `search`、`pull`、`status` |
 | [subtitle.py](../../nas-octop-plugin/nas_mcp/subtitle.py) | 多站点字幕编排：串行搜索、统一评分、提前停止、下载 failover、批量补字幕 | `search_subtitles`、`download_subtitle`、`fill_missing_subtitles`、`SubtitleError` |
 | [mux.py](../../nas-octop-plugin/nas_mcp/mux.py) | 外挂字幕混流（双轨/单轨、原子替换、审计） | 混流计划与执行、`is_chinese_sub_candidate` |
 | [organizer.py](../../nas-octop-plugin/nas_mcp/organizer.py) | 媒体整理：目录发现、实体解析、冲突仲裁、计划、执行、审计 | `plan_session`、`execute_plan`、`find_media`、`read_audit_records`、`new_operation_id` |
@@ -289,14 +292,14 @@ rollback(guard, cfg, *, operation_id: str, dry_run=True) -> dict
 | `ffmpeg` | 字幕混流 | `media_mux_subtitles` 必需 | `media.ffmpeg_path` |
 | `PyYAML` | 配置读写 | 必需 | `requirements.txt` |
 | `curl_cffi` | SeedHub 过 Cloudflare | SeedHub 工具必需（懒加载） | `requirements.txt` |
-| `mcp` | MCP 协议实现 | nas-app / nas-mcp 必需 | `pyproject.toml`（`mcp==1.28.1` / `>=2.3.0`） |
-| TMDB API | 片名识别、类型、集数基线 | 可选 | `tmdb.enabled/api_key` |
+| `mcp` | MCP 协议实现 | nas-app / nas-mcp 必需 | `pyproject.toml`（`mcp>=2.3.0`） |
+| TMDB API / TVmaze | 片名识别、类型、集数基线 | 可选 | `tmdb.enabled/api_key`、`tvmaze.enabled` |
 | Jackett | PT 索引搜索 | 可选 | `jackett.enabled/url/api_key` |
-| SubHD / OpenSubtitles / assrt | 字幕源 | 可选（至少一个） | `subhd/opensubtitles/shooter.enabled` |
-| SeedHub / 网盘资源分享社 | 磁力/网盘资源 | 可选 | `seedhub.enabled` / `dysbk.enabled` |
+| SubHD / OpenSubtitles / assrt / SubDL | 字幕源 | 可选（至少一个） | `subhd/opensubtitles/assrt/subdl.enabled` |
+| SeedHub / 网盘资源分享社 / Alist | 磁力/网盘资源 | 可选 | `seedhub.enabled` / `dysbk.enabled` / `alist.enabled` |
 | `shutil`（`disk_usage`） | 容量统计 | 内置 | — |
 
-所有网络依赖失败都必须转成**结构化错误**，不得让工具崩溃：`ResolverError`、`JackettError`、`SubhdError`、`OpensubtitlesError`、`ShooterError`、`SubtitleError`。
+所有网络依赖失败都必须转成**结构化错误**，不得让工具崩溃：`ResolverError`、`JackettError`、`SubhdError`、`OpensubtitlesError`、`AssrtError`、`SubdlError`、`AlistError`、`SubtitleError`。
 
 ## 5. 各模块的"坑位"提示
 

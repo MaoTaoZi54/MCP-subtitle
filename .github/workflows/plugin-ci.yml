@@ -22,25 +22,45 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          # 私有子模块（nas-octop-plugin / nas-app / nas-mcp）需要有 repo 权限的
+          # PAT 才能被 Actions 拉取；未配置 secret 时回退默认 GITHUB_TOKEN（仅公开子模块可用）
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
 
       - name: Setup Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pyyaml pytest curl_cffi
+          python -m pip install -r nas-app/requirements.txt "pytest<9" uvicorn anyio pydantic starlette
 
       - name: Version single source + kernel hash
         run: python scripts/check_versions.py
 
       - name: Plugin tests
-        run: python -m pytest nas-octop-plugin/tests -q
+        run: python -m pytest nas-octop-plugin/tests -o pythonpath=nas-octop-plugin -q
+
+      - name: nas-mcp tests & smoke test
+        run: |
+          python -m pytest nas-mcp/tests -o pythonpath=nas-mcp/src -q
+          python nas-mcp/tests/smoke_test.py
+
+      - name: nas-app tests & JS syntax check
+        run: |
+          node --check nas-app/nas_app/web/app.js
+          python -m pytest nas-app/tests -o pythonpath=nas-app -q
 
       - name: Plugin load smoke
-        run: python nas-octop-plugin/tests/local_load_check.py
+        run: |
+          python nas-octop-plugin/tests/local_load_check.py
+          python nas-octop-plugin/tests/reload_check.py
 
       - name: Pack plugin zip
         run: python package_all.py

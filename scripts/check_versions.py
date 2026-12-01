@@ -311,6 +311,22 @@ def main() -> int:
     expect(MCP / "pyproject.toml", r'^version\s*=\s*"{version}"$', "nas-mcp pyproject")
     expect(APP / "packaging" / "fnos" / "manifest", r"^version={version}$", "fnos manifest")
     expect(APP / "tests" / "test_fpk_package.py", r'"{version}"', "fpk 测试版本断言")
+    # docker-compose 镜像标签必须随版本升级，防止用户拉到旧镜像
+    expect(APP / "docker-compose.yml", r"ghcr\.io/maotaozi54/nas-app:{version}", "docker-compose 镜像标签")
+    expect(APP / "packaging" / "fnos" / "app" / "docker" / "image.conf", r"^IMAGE=.*:{version}$", "fnos image.conf 镜像标签")
+
+    # nas-app/requirements.txt 与 pyproject.toml 的 mcp 约束必须兼容（>=2.3.0，拒绝 1.x）
+    req_path = APP / "requirements.txt"
+    pyproj_path = APP / "pyproject.toml"
+    if req_path.is_file() and pyproj_path.is_file():
+        req_txt = read(req_path)
+        pyproj_txt = read(pyproj_path)
+        if re.search(r"^\s*mcp\s*==\s*1\.", req_txt, re.M):
+            failures.append("nas-app/requirements.txt 锁死 mcp==1.x，与 MCPServer(mcp>=2.3.0) 不兼容")
+        elif "mcp>=" in req_txt and "mcp>=" in pyproj_txt and "httpx" in req_txt and "httpx" in pyproj_txt:
+            print("[PASS] nas-app/requirements.txt 与 pyproject.toml 依赖一致（mcp>=2.3.0 / httpx）")
+        else:
+            failures.append("nas-app/requirements.txt 与 pyproject.toml 缺少对齐的 mcp>=2.3.0 或 httpx 声明")
 
     # 2. 文档与模板必须同步（只断言当前版本出现，历史版本记录不在此列）
     expect(PLUGIN / "config.example.yaml", r"与内核 {version}", "config.example.yaml 对齐声明")
@@ -319,6 +335,9 @@ def main() -> int:
     expect(ROOT / "README.md", r"{version}", "根 README")
     expect(APP / "README.md", r"{version}", "nas-app README")
     expect(MCP / "README.md", r"{version}", "nas-mcp README")
+    wiki_readme = ROOT / "docs" / "code-wiki" / "README.md"
+    if wiki_readme.is_file():
+        expect(wiki_readme, r"{version}", "docs/code-wiki README")
 
     # 3. 三副本内核：文件集合一致 + 每个 .py 哈希一致
     copies = {

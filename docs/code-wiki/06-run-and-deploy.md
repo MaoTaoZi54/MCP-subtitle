@@ -10,7 +10,7 @@
 | `ffprobe` | 媒体分析类必需 | 建议随 `ffmpeg` 一起安装 |
 | `ffmpeg` | `media_mux_subtitles` 必需 | 混流 |
 | `unar` | 解压 RAR 字幕包时需要 | 缺失时 `SubhdError` 提示安装 |
-| `mcp` | nas-app / nas-mcp | nas-app 固定 `mcp==1.28.1`；nas-mcp `mcp>=2.3.0` |
+| `mcp` | nas-app / nas-mcp | 均要求 `mcp>=2.3.0` |
 | NAS 存储挂载 | 必需 | 白名单目录需对服务进程可读（写操作另需可写） |
 
 检查 ffprobe：
@@ -33,7 +33,7 @@ ffmpeg -version
 
 ```
 ~/.octop/plugins/nas-media/
-├── plugin.yaml        # id: nas-media, version: 0.19.0, entry: main.py
+├── plugin.yaml        # id: nas-media, version: 0.20.0, entry: main.py
 ├── main.py
 ├── config.yaml        # 首次需从 config.example.yaml 复制并修改
 └── nas_mcp/
@@ -149,13 +149,13 @@ docker compose logs -f
 直接构建：
 
 ```bash
-docker build -t nas-app:0.19.0 .
+docker build -t nas-app:0.20.0 .
 docker run -d --name nas-app \
   -p 8669:8669 -p 127.0.0.1:8670:8670 \
   -e NAS_APP_TOKEN=change-me \
   -v "$PWD/data:/data" \
   -v /vol1/1000:/vol1/1000 \
-  nas-app:0.19.0
+  nas-app:0.20.0
 ```
 
 ### 3.3 飞牛 fnOS（.fpk）
@@ -172,7 +172,7 @@ cd nas-app/packaging/fnos
 
 | 文件/目录 | 作用 |
 | --- | --- |
-| `manifest` | `appname=nas-media`、`version=0.19.0`、`service_port=8669`、`desktop_uidir=ui` |
+| `manifest` | `appname=nas-media`、`version=0.20.0`、`service_port=8669`、`desktop_uidir=ui` |
 | `cmd/main` | 服务启动入口 |
 | `cmd/common.sh` | 公共函数 |
 | `cmd/install` / `upgrade` / `uninstall` / `config` | 生命周期脚本 |
@@ -231,7 +231,7 @@ Octop stdio 配置示例：
 - `preflight_check` 的警告（白名单不可读、日志目录不可写）打印到 stderr；
 - 传输固定 `stdio`，不要把它当 HTTP 服务。
 
-当前注册 23 个工具（见 [04-tools.md](./04-tools.md)）。
+当前注册 31 个工具（见 [04-tools.md](./04-tools.md)）。
 
 ## 5. 端口 / 卷 / 健康检查速查
 

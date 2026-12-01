@@ -10,19 +10,19 @@
 
 - **默认只读**：所有写操作（落盘、移动、删除）都必须同时满足"配置开关 + 路径白名单"双重门控。
 - **结构化返回**：所有工具返回 `dict`，失败统一为 `{"ok": false, "error": {...}}`，而不是抛裸异常给上层。
-- **能力与装配分离**：同一份 `nas_mcp` 能力内核（`0.19.0`）被三种交付形态复用，差异只在装配层。
+- **能力与装配分离**：同一份 `nas_mcp` 能力内核（`0.20.0`）被三种交付形态复用，差异只在装配层。
 
 ## 2. 三种交付形态
 
 | 形态 | 目录 | 进程模型 | 工具数 | 入口 | 适用场景 |
 | --- | --- | --- | --- | --- | --- |
-| Octop 进程内插件 | [`nas-octop-plugin/`](../../nas-octop-plugin) | 宿主进程内 | **29**（28 业务 + `nas_save_config`） | [`main.py`](../../nas-octop-plugin/main.py) | 只用 Octop，要零额外进程 |
-| 独立应用 | [`nas-app/`](../../nas-app) | 独立 HTTP 服务 | **28 业务**（MCP 端点另加 2 个任务工具，共 30） | [`__main__.py`](../../nas-app/nas_app/__main__.py) | 要 Web UI / 手机访问 / Docker / 飞牛商店 |
-| stdio MCP 服务 | [`nas-mcp/`](../../nas-mcp) | 独立子进程（stdio） | **23**（覆盖主流媒体/字幕/搜索） | [`server.py`](../../nas-mcp/src/nas_mcp/server.py) | 客户端只支持 stdio |
+| Octop 进程内插件 | [`nas-octop-plugin/`](../../nas-octop-plugin) | 宿主进程内 | **37**（31 业务 + 6 插件专属工具） | [`main.py`](../../nas-octop-plugin/main.py) | 只用 Octop，要零额外进程 |
+| 独立应用 | [`nas-app/`](../../nas-app) | 独立 HTTP 服务 | **31 业务**（MCP 端点另加 2 个任务工具，共 33） | [`__main__.py`](../../nas-app/nas_app/__main__.py) | 要 Web UI / 手机访问 / Docker / 飞牛商店 |
+| stdio MCP 服务 | [`nas-mcp/`](../../nas-mcp) | 独立子进程（stdio） | **31**（全量业务工具） | [`server.py`](../../nas-mcp/src/nas_mcp/server.py) | 客户端只支持 stdio |
 
 关键事实：
 
-- 三者共享同一份能力内核，`nas_mcp.__init__.__version__` 均为 `0.19.0`；核心 27 个模块均已通过 `scripts/sync_core.py` 严格同步。`nas-mcp` 的 `server.py` 注册了 23 个工具。
+- 三者共享同一份能力内核，`nas_mcp.__init__.__version__` 均为 `0.20.0`；核心 **35 个模块**均已通过 `scripts/sync_core.py` 严格同步。`nas-mcp` 的 `server.py` 注册了 31 个业务工具。
 - 三者可以同时安装、各自独立配置，但**不要同时让多个形态写同一批媒体目录**（整理 / 清理 / 混流）。只读操作可以并行。
 - 工具命名差异：多站点字幕工具在插件与 nas-app 叫 `subhd_search` / `subhd_download`，在 nas-mcp 叫 `subtitle_search` / `subtitle_download`。
 
@@ -36,12 +36,12 @@ flowchart TB
         P3["stdio MCP<br/>nas-mcp/server.py"]
     end
 
-    subgraph 能力层[nas_mcp 能力内核 v0.19.0]
+    subgraph 能力层[nas_mcp 能力内核 v0.20.0]
         direction TB
         A1[文件与磁盘<br/>fs / disk / fs_utils]
         A2[媒体分析<br/>media / release / library<br/>integrity / missing / region]
-        A3[字幕<br/>subhd / opensubtitles<br/>shooter / subtitle / mux]
-        A4[资源搜索<br/>jackett / seedhub<br/>dysbk / federated / pan_probe]
+        A3[字幕<br/>subhd / opensubtitles / assrt / subdl<br/>subtitle / mux]
+        A4[资源与网盘<br/>jackett / seedhub / dysbk<br/>federated / pan_probe / alist / quark_pull]
         A5[整理运维<br/>organizer / cleanup / rollback]
         A6[基础设施<br/>config / security / resolver]
     end
@@ -104,10 +104,10 @@ flowchart TB
 
 本文档描述的是仓库当前代码状态：
 
-- 内核版本：`nas_mcp.__version__ = "0.19.0"`
-- 插件版本：`plugin.yaml version: 0.19.0`
-- nas-app 版本：`nas_app.__version__ = "0.19.0"`
-- nas-mcp 核心同步至 0.19.0，注册 23 个工具
+- 内核版本：`nas_mcp.__version__ = "0.20.0"`
+- 插件版本：`plugin.yaml version: 0.20.0`
+- nas-app 版本：`nas_app.__version__ = "0.20.0"`
+- nas-mcp 核心同步至 0.20.0，注册 31 个工具
 - Python：插件与 nas-app 声明 `>=3.10`（代码使用 `X | None` 注解），nas-mcp 声明 `>=3.12`
 
 若代码与文档冲突，以代码为准，并请更新对应章节。

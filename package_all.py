@@ -23,9 +23,9 @@ DIST_DIR = PLUGIN_DIR / "dist"
 ARCHIVE_DIR = DIST_DIR / "archive"
 KEEP = 5
 
+# 产物目录延迟到打包时创建，避免 import 即产生副作用
 artifact_env = os.environ.get("ARTIFACT_DIR")
 ARTIFACT_DIR = Path(artifact_env) if artifact_env else ROOT / "dist"
-ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def get_version() -> str:
@@ -44,11 +44,18 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _version_key(path: Path) -> tuple[int, ...]:
+    match = re.search(r"(\d+(?:\.\d+)*)", path.stem)
+    if not match:
+        return (0,)
+    return tuple(int(part) for part in match.group(1).split("."))
+
+
 def archive_old_packages(keep: int = KEEP) -> None:
     """dist 下仅保留最近 keep 个版本包，其余归档到 dist/archive。"""
     packages = sorted(
         DIST_DIR.glob("nas-media-*.zip"),
-        key=lambda p: p.stat().st_mtime,
+        key=_version_key,
         reverse=True,
     )
     if len(packages) <= keep:
@@ -81,7 +88,10 @@ def zip_octop_plugin() -> Path:
     out_dist_zip = DIST_DIR / f"nas-media-{version}.zip"
     DIST_DIR.mkdir(exist_ok=True)
 
-    exclude_dirs = {".git", "__pycache__", "tests", "dist", "logs", ".pytest_cache", "archive"}
+    exclude_dirs = {
+        ".git", "__pycache__", "tests", "dist", "logs", ".pytest_cache", "archive",
+        ".venv", "venv", ".idea", ".vscode",
+    }
     exclude_exts = {".pyc", ".pyo"}
 
     def _skip_file(name: str) -> bool:
@@ -133,9 +143,7 @@ def zip_octop_plugin() -> Path:
 
     if ARTIFACT_DIR != DIST_DIR:
         shutil.copy2(out_root_zip if root_copy_ok else out_dist_zip, ARTIFACT_DIR / "nas-octop-plugin.zip")
-        artifact_plugin_dist = ARTIFACT_DIR / "nas-octop-plugin" / "dist"
-        artifact_plugin_dist.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(out_dist_zip, artifact_plugin_dist / out_dist_zip.name)
+        shutil.copy2(out_dist_zip, ARTIFACT_DIR / out_dist_zip.name)
         print("Copied plugin zips to artifact directory")
 
     archive_old_packages()
@@ -151,6 +159,7 @@ def _plugin_yaml_version() -> str:
 
 
 if __name__ == "__main__":
+    ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
     zip_path = zip_octop_plugin()
     if not zip_path.is_file():
         sys.exit("打包失败")
